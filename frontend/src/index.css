@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Define CSS variables from theme here if needed, but Tailwind config handles most */
+  }
+
+  body {
+    background: theme('colors.void');
+    color: theme('colors.fg.primary');
+    font-family: theme('fontFamily.body');
+  }
+}
+
+@layer utilities {
+  .app-main {
+    background-image: theme('backgroundImage.cosmic-glow');
+    min-height: 100vh;
+  }
+}
