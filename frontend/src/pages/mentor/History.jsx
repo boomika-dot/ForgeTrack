@@ -1,13 +1,23 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Search, User, BookOpen, AlertCircle } from 'lucide-react';
 
 export default function History() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [students, setStudents] = useState([]);
-  const [selectedStudentId, setSelectedStudentId] = useState('');
+  const [selectedStudentId, setSelectedStudentId] = useState(searchParams.get('student') || '');
   const [studentData, setStudentData] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  // Sync state with URL params
+  useEffect(() => {
+    const studentId = searchParams.get('student');
+    if (studentId) {
+      setSelectedStudentId(studentId);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     async function fetchStudents() {
@@ -108,7 +118,15 @@ export default function History() {
           <select 
             className="w-full bg-surface-inset border border-border-default rounded-md pl-9 pr-4 py-2.5 text-fg-primary text-sm appearance-none focus:border-accent-glow focus:shadow-[var(--shadow-focus)] outline-none"
             value={selectedStudentId}
-            onChange={(e) => setSelectedStudentId(e.target.value)}
+            onChange={(e) => {
+              const id = e.target.value;
+              setSelectedStudentId(id);
+              if (id) {
+                setSearchParams({ student: id });
+              } else {
+                setSearchParams({});
+              }
+            }}
           >
             <option value="">Search student...</option>
             {students.map(s => (

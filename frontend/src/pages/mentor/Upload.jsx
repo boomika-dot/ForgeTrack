@@ -27,6 +27,7 @@ export default function Upload() {
   const [sheets, setSheets] = useState({}); // { sheetName: data }
   const [selectedSheets, setSelectedSheets] = useState([]);
   const [mapping, setMapping] = useState(null);
+  const [anomalies, setAnomalies] = useState([]);
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState(null);
@@ -59,13 +60,32 @@ export default function Upload() {
       const sheetName = selectedSheets[0];
       const sampleData = sheets[sheetName].slice(0, 10);
       const aiMapping = await importService.analyzeMapping(sampleData);
-      setMapping(aiMapping);
+      
+      if (!aiMapping || !aiMapping.attendance_mappings) {
+        throw new Error('AI could not determine attendance columns from this sheet.');
+      }
+      
+      const processedMappings = aiMapping.attendance_mappings.map(m => ({
+        ...m,
+        date: m.date || m.suggestion || ''
+      }));
+
+      setMapping({ ...aiMapping, attendance_mappings: processedMappings });
+      setAnomalies(aiMapping.anomalies || []);
       setCurrentStep(3);
     } catch (err) {
       setError('AI Analysis failed: ' + err.message);
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleMappingChange = (index, field, value) => {
+    setMapping(prev => {
+      const newAtt = [...prev.attendance_mappings];
+      newAtt[index] = { ...newAtt[index], [field]: value };
+      return { ...prev, attendance_mappings: newAtt };
+    });
   };
 
   const executeImport = async () => {
@@ -210,26 +230,45 @@ export default function Upload() {
           </div>
         )}
 
-        {/* Step 3: AI Review */}
+        {/* Step 3: AI Review & Edit */}
         {currentStep === 3 && (
           <div className="w-full space-y-8 animate-in fade-in duration-500">
             <div className="bg-accent-glow/10 border border-accent-glow/20 rounded-2xl p-6 flex gap-4">
               <Brain className="w-8 h-8 text-accent-glow flex-shrink-0" />
               <div>
-                <h4 className="text-body font-bold text-fg-primary">AI Mapping Suggestion</h4>
-                <p className="text-body-sm text-fg-secondary mt-1">Review the identified columns. Dates marked as <span className="text-warning font-bold">needs_inference</span> will be processed next.</p>
+                <h4 className="text-body font-bold text-fg-primary">AI Mapping Review</h4>
+                <p className="text-body-sm text-fg-secondary mt-1">
+                  We've identified the following columns. <span className="text-accent-glow font-bold">Please verify or edit the dates</span> before proceeding.
+                </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               {/* Identity Mapping */}
               <div className="space-y-4">
-                <h5 className="text-micro font-bold text-fg-tertiary uppercase tracking-widest">Identity Columns</h5>
+                <div className="flex items-center justify-between">
+                  <h5 className="text-micro font-bold text-fg-tertiary uppercase tracking-widest">Identity Columns</h5>
+                  {anomalies.length > 0 && (
+                    <span className="px-2 py-0.5 rounded bg-danger-bg text-danger text-micro font-bold animate-pulse">
+                      {anomalies.length} Issues Found
+                    </span>
+                  )}
+                </div>
                 <div className="space-y-3">
-                  {['name', 'usn', 'email'].map(field => (
+                  {['name', 'usn', 'email', 'branch_code'].map(field => (
                     <div key={field} className="flex items-center justify-between p-4 bg-surface-raised border border-border-default rounded-xl">
                       <span className="text-caption font-bold text-fg-secondary uppercase tracking-tighter">{field}</span>
-                      <span className="text-body-sm font-mono text-accent-glow font-bold">Column {mapping.identity_mapping[field] + 1}</span>
+                      <div className="flex items-center gap-3">
+                        {anomalies.some(a => a.column === mapping.identity_mapping[field]) && (
+                          <div className="group relative">
+                            <AlertCircle className="w-4 h-4 text-danger cursor-help" />
+                            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-48 p-2 bg-void border border-border-strong rounded shadow-2xl text-micro text-fg-primary hidden group-hover:block z-50">
+                              {anomalies.find(a => a.column === mapping.identity_mapping[field])?.reason}
+                            </div>
+                          </div>
+                        )}
+                        <span className="text-body-sm font-mono text-accent-glow font-bold">Col {mapping.identity_mapping[field] + 1}</span>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -238,13 +277,38 @@ export default function Upload() {
               {/* Attendance Mapping */}
               <div className="space-y-4">
                 <h5 className="text-micro font-bold text-fg-tertiary uppercase tracking-widest">Attendance Columns ({mapping.attendance_mappings.length})</h5>
-                <div className="max-h-[200px] overflow-y-auto space-y-2 pr-2">
+                <div className="max-h-[300px] overflow-y-auto space-y-3 pr-2 custom-scrollbar">
                   {mapping.attendance_mappings.map((m, i) => (
-                    <div key={i} className="flex items-center justify-between p-3 bg-surface-inset border border-border-subtle rounded-lg">
-                      <span className="text-micro text-fg-tertiary font-bold truncate max-w-[120px]">{m.header}</span>
-                      <span className={`text-micro px-2 py-1 rounded font-bold uppercase ${m.date === 'needs_inference' ? 'bg-warning-bg text-warning' : 'bg-success-bg text-success'}`}>
-                        {m.date === 'needs_inference' ? 'Infer Date' : m.date}
-                      </span>
+                    <div key={i} className={`p-4 bg-surface-inset border rounded-xl transition-all ${!m.date ? 'border-danger-border ring-1 ring-danger/20' : m.is_inferred ? 'border-warning-border bg-warning-bg/5' : 'border-border-subtle'}`}>
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-micro text-fg-tertiary font-bold truncate uppercase">{m.header || `Column ${m.index + 1}`}</p>
+                          {m.is_inferred && (
+                            <p className="text-[10px] text-warning font-bold uppercase mt-0.5">AI Inferred Date</p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Calendar className={`w-4 h-4 ${!m.date ? 'text-danger' : m.is_inferred ? 'text-warning' : 'text-accent-glow'}`} />
+                          <input 
+                            type="date"
+                            value={m.date}
+                            onChange={(e) => handleMappingChange(i, 'date', e.target.value)}
+                            className={`bg-surface-raised border border-border-default rounded-md px-2 py-1 text-xs font-mono text-fg-primary focus:border-accent-glow outline-none ${!m.date ? 'border-danger' : ''}`}
+                          />
+                        </div>
+                      </div>
+                      {!m.date && m.suggestion && (
+                        <div className="mt-2 text-micro text-fg-tertiary flex items-center gap-1">
+                          <Brain className="w-3 h-3 text-accent-glow" />
+                          <span>AI Suggests: </span>
+                          <button 
+                            onClick={() => handleMappingChange(i, 'date', m.suggestion)}
+                            className="text-accent-glow hover:underline font-bold"
+                          >
+                            {m.suggestion}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -257,7 +321,8 @@ export default function Upload() {
               </button>
               <button 
                 onClick={executeImport}
-                className="flex items-center gap-2 px-8 py-3 bg-fg-primary text-void rounded-xl font-bold hover:bg-fg-secondary transition-all active:scale-95"
+                disabled={mapping.attendance_mappings.some(m => !m.date)}
+                className="flex items-center gap-2 px-8 py-3 bg-fg-primary text-void rounded-xl font-bold hover:bg-fg-secondary transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Confirm & Start Import <ChevronRight className="w-4 h-4" />
               </button>

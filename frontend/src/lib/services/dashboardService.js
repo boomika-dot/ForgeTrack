@@ -52,18 +52,18 @@ export const dashboardService = {
       if (record.present) studentStats[record.student_id].present++;
     });
 
-    let highest = { name: '', pct: 0 };
-    let lowest = { name: '', pct: 101 }; // Higher than 100 to initialize
+    let highest = { id: '', name: '', pct: 0 };
+    let lowest = { id: '', name: '', pct: 101 }; // Higher than 100 to initialize
 
-    Object.values(studentStats).forEach(stat => {
+    Object.entries(studentStats).forEach(([id, stat]) => {
       const pct = (stat.present / stat.total) * 100;
-      if (pct > highest.pct) highest = { name: stat.name, pct };
-      if (pct < lowest.pct) lowest = { name: stat.name, pct };
+      if (pct > highest.pct) highest = { id, name: stat.name, pct };
+      if (pct < lowest.pct) lowest = { id, name: stat.name, pct };
     });
 
     return {
-      highest: highest.name ? { name: highest.name, pct: Math.round(highest.pct) } : null,
-      lowest: lowest.pct <= 100 ? { name: lowest.name, pct: Math.round(lowest.pct) } : null
+      highest: highest.name ? { id: highest.id, name: highest.name, pct: Math.round(highest.pct) } : null,
+      lowest: lowest.pct <= 100 ? { id: lowest.id, name: lowest.name, pct: Math.round(lowest.pct) } : null
     };
   },
 

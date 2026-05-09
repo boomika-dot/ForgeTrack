@@ -1,4 +1,5 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import SessionsPanel from '../../components/attendance/SessionsPanel';
 import QuickMarkPanel from '../../components/attendance/QuickMarkPanel';
 import CreateSessionDialog from '../../components/attendance/CreateSessionDialog';
@@ -8,11 +9,27 @@ import { useAttendance } from '../../hooks/useAttendance';
 import { CheckCircle2, Info } from 'lucide-react';
 
 export default function Attendance() {
+  const [searchParams] = useSearchParams();
   const { sessions, loading, refetchSessions } = useSessions();
   const [selectedSession, setSelectedSession] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
   const [showSaveConfirm, setShowSaveConfirm] = useState(false);
   const [toast, setToast] = useState(null);
+
+  // Auto-select session if date param exists
+  useEffect(() => {
+    const dateParam = searchParams.get('date');
+    if (dateParam && sessions.length > 0) {
+      const session = sessions.find(s => s.date === dateParam);
+      if (session) {
+        setSelectedSession(session);
+      }
+    }
+  }, [searchParams, sessions]);
+
+  const handleMark = (session) => {
+    setSelectedSession(session);
+  };
 
   // Use attendance hook for the confirmation dialog summary
   const { 
@@ -25,10 +42,6 @@ export default function Attendance() {
     bulkUpdate,
     fetchAttendanceData
   } = useAttendance(selectedSession?.id);
-
-  const handleMark = (session) => {
-    setSelectedSession(session);
-  };
 
   const handleClosePanel = () => {
     setSelectedSession(null);

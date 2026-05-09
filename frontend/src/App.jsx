@@ -9,6 +9,7 @@ import RoleGuard from './components/RoleGuard';
 // Public Pages
 import Login from './pages/public/Login';
 import Forbidden from './pages/public/Forbidden';
+import RoleFixer from './pages/public/RoleFixer';
 
 // Mentor Pages
 import MentorDashboard from './pages/mentor/Dashboard';
@@ -35,7 +36,8 @@ function RootRedirect() {
           .select('role')
           .eq('id', session.user.id)
           .single();
-        setRole(data?.role);
+        
+        setRole(data?.role || session.user.user_metadata?.role);
       }
       setLoading(false);
     }
@@ -45,8 +47,12 @@ function RootRedirect() {
   if (loading) return null;
   
   if (!role) return <Navigate to="/login" replace />;
+  
   if (role === 'mentor') return <Navigate to="/dashboard" replace />;
-  return <Navigate to="/me/attendance" replace />;
+  if (role === 'student') return <Navigate to="/me/attendance" replace />;
+  
+  // Final fallback
+  return <Navigate to="/login" replace />;
 }
 
 // Keeping the DevTokensPage for reference
@@ -87,6 +93,7 @@ function App() {
           {/* Public Routes */}
           <Route path="/login" element={<Login />} />
           <Route path="/403" element={<Forbidden />} />
+          <Route path="/fix-role" element={<RoleFixer />} />
           <Route path="/dev-tokens" element={<DevTokensPage />} />
           <Route path="/" element={<RootRedirect />} />
 

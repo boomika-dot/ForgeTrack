@@ -29,8 +29,17 @@ export default function Login() {
 
       if (authError) throw authError;
 
-      // On success, redirect based on role
-      if (role === 'mentor') {
+      // FETCH ACTUAL ROLE FROM DB for reliable redirection
+      const { data: userData } = await supabase
+        .from('users')
+        .select('role')
+        .eq('id', data.user.id)
+        .single();
+
+      const actualRole = userData?.role || data.user.user_metadata?.role || role;
+
+      // On success, redirect based on ACTUAL role
+      if (actualRole === 'mentor') {
         navigate('/dashboard');
       } else {
         navigate('/me/attendance');

@@ -291,34 +291,40 @@ export default function Dashboard() {
             <span className="text-label uppercase tracking-widest font-bold">Program Overview</span>
           </div>
           
-          <div className="space-y-8">
-            <div className="p-4 rounded-xl bg-success-bg/5 border border-success-border/20">
+          <div className="space-y-6">
+            <Link 
+              to={programOverview.highest ? `/history?student=${programOverview.highest.id}` : '#'} 
+              className="block p-4 rounded-xl bg-success-bg/5 border border-success-border/20 hover:border-success/50 transition-all group"
+            >
               <p className="text-micro text-success font-bold uppercase tracking-widest mb-3 flex items-center gap-1.5">
                 <CheckCircle className="w-3 h-3" /> Top Performer
               </p>
               {programOverview.highest ? (
                 <div>
-                  <p className="text-body font-bold text-fg-primary">{programOverview.highest.name}</p>
+                  <p className="text-body font-bold text-fg-primary group-hover:text-success transition-colors">{programOverview.highest.name}</p>
                   <p className="text-display-sm text-fg-primary mt-1">{programOverview.highest.pct}% <span className="text-caption font-normal text-fg-tertiary">Avg. Attendance</span></p>
                 </div>
               ) : (
                 <p className="text-body-sm text-fg-tertiary italic">Insufficient data</p>
               )}
-            </div>
+            </Link>
 
-            <div className="p-4 rounded-xl bg-danger-bg/5 border border-danger-border/20">
+            <Link 
+              to={programOverview.lowest ? `/history?student=${programOverview.lowest.id}` : '#'} 
+              className="block p-4 rounded-xl bg-danger-bg/5 border border-danger-border/20 hover:border-danger/50 transition-all group"
+            >
               <p className="text-micro text-danger font-bold uppercase tracking-widest mb-3 flex items-center gap-1.5">
                 <AlertCircle className="w-3 h-3" /> Needs Attention
               </p>
               {programOverview.lowest ? (
                 <div>
-                  <p className="text-body font-bold text-fg-primary">{programOverview.lowest.name}</p>
+                  <p className="text-body font-bold text-fg-primary group-hover:text-danger transition-colors">{programOverview.lowest.name}</p>
                   <p className="text-display-sm text-fg-primary mt-1">{programOverview.lowest.pct}% <span className="text-caption font-normal text-fg-tertiary">Avg. Attendance</span></p>
                 </div>
               ) : (
                 <p className="text-body-sm text-fg-tertiary italic">Insufficient data</p>
               )}
-            </div>
+            </Link>
           </div>
         </div>
       </div>

@@ -17,19 +17,31 @@ import {
 
 export default function Sidebar() {
   const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
   useEffect(() => {
     async function loadUser() {
       const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
-        const { data } = await supabase
-          .from('users')
-          .select('*')
-          .eq('id', session.user.id)
-          .single();
-        setUser(data);
-      }
+        if (session) {
+          const { data } = await supabase
+            .from('users')
+            .select('*')
+            .eq('id', session.user.id)
+            .single();
+          
+          if (data) {
+            setUser(data);
+          } else {
+            // Fallback to metadata if DB record is missing
+            setUser({
+              role: session.user.user_metadata?.role,
+              display_name: session.user.user_metadata?.display_name || session.user.email,
+              email: session.user.email
+            });
+          }
+        }
+      setLoading(false);
     }
     loadUser();
   }, []);
@@ -87,8 +99,16 @@ export default function Sidebar() {
 
       {/* Navigation */}
       <div className="flex-1 overflow-y-auto py-6 px-4 space-y-8">
-        {navSections.map((section, idx) => (
-          <div key={idx}>
+        {loading ? (
+          <div className="space-y-6">
+            <div className="h-4 w-20 bg-surface-raised rounded animate-pulse mb-4 mx-2"></div>
+            {[1,2,3].map(i => (
+              <div key={i} className="h-11 bg-surface-raised rounded-lg animate-pulse mx-2"></div>
+            ))}
+          </div>
+        ) : (
+          navSections.map((section, idx) => (
+            <div key={idx}>
             <h3 className="text-label text-fg-tertiary mb-3 px-2">{section.label}</h3>
             <div className="space-y-1">
               {section.items.map((item, itemIdx) => (
@@ -114,8 +134,9 @@ export default function Sidebar() {
                 </NavLink>
               ))}
             </div>
-          </div>
-        ))}
+            </div>
+          ))
+        )}
 
         {/* Account Section */}
         <div>

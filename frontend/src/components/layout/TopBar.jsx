@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
-import { Search, Bell, ChevronDown, User, Settings, LogOut, Calendar, GraduationCap } from 'lucide-react';
+import { Search, Bell, ChevronDown, User, Settings, LogOut, Calendar, GraduationCap, CheckSquare, Upload } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { dashboardService } from '../../lib/services/dashboardService';
 
@@ -23,7 +23,17 @@ export default function TopBar() {
           .select('*')
           .eq('id', session.user.id)
           .single();
-        setUser(data);
+        
+        if (data) {
+          setUser(data);
+        } else {
+          // Fallback to metadata
+          setUser({
+            role: session.user.user_metadata?.role,
+            display_name: session.user.user_metadata?.display_name || session.user.email,
+            email: session.user.email
+          });
+        }
       }
     }
     loadUser();
@@ -63,7 +73,7 @@ export default function TopBar() {
   const initial = displayName.charAt(0).toUpperCase();
 
   return (
-    <header className="h-[72px] px-8 flex items-center justify-between z-40 relative">
+    <header className="h-[72px] px-8 flex items-center justify-between z-[100] relative border-b border-border-subtle bg-canvas/80 backdrop-blur-md">
       {/* Breadcrumbs */}
       <div className="flex-1">
         <h2 className="text-body-sm text-fg-tertiary font-medium tracking-wide uppercase">
@@ -89,9 +99,34 @@ export default function TopBar() {
           {showSearchResults && (
             <>
               <div className="fixed inset-0 z-40" onClick={() => setShowSearchResults(false)}></div>
-              <div className="absolute top-full left-0 mt-2 w-80 bg-surface-raised border border-border-strong rounded-xl shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="absolute top-full right-0 md:left-0 mt-2 w-80 bg-surface-raised border border-border-strong rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] z-[110] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 border-accent-glow/20">
                 <div className="p-2 space-y-1">
-                  {searchResults.students.length > 0 && (
+                  {/* Quick Actions (Show when query is empty but focused) */}
+                  {!searchQuery && (
+                    <div className="mb-2">
+                      <p className="px-3 py-1 text-micro font-bold text-fg-tertiary uppercase tracking-widest">Quick Actions</p>
+                      <button 
+                        onClick={() => { navigate('/attendance'); setShowSearchResults(false); }}
+                        className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-surface text-left transition-colors group"
+                      >
+                        <div className="w-8 h-8 rounded-full bg-accent-glow/10 border border-accent-glow/20 flex items-center justify-center text-accent-glow group-hover:scale-110 transition-transform">
+                          <CheckSquare className="w-4 h-4" />
+                        </div>
+                        <p className="text-sm font-medium text-fg-primary">Mark Attendance</p>
+                      </button>
+                      <button 
+                        onClick={() => { navigate('/upload'); setShowSearchResults(false); }}
+                        className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-surface text-left transition-colors group"
+                      >
+                        <div className="w-8 h-8 rounded-full bg-success/10 border border-success/20 flex items-center justify-center text-success group-hover:scale-110 transition-transform">
+                          <Upload className="w-4 h-4" />
+                        </div>
+                        <p className="text-sm font-medium text-fg-primary">Import CSV Data</p>
+                      </button>
+                    </div>
+                  )}
+
+                  {searchQuery && searchResults.students.length > 0 && (
                     <div className="mb-2">
                       <p className="px-3 py-1 text-micro font-bold text-fg-tertiary uppercase tracking-widest">Students</p>
                       {searchResults.students.map(student => (
@@ -102,9 +137,9 @@ export default function TopBar() {
                             setShowSearchResults(false);
                             setSearchQuery('');
                           }}
-                          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-surface text-left transition-colors"
+                          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-surface text-left transition-colors group"
                         >
-                          <div className="w-8 h-8 rounded-full bg-accent-glow/10 border border-accent-glow/20 flex items-center justify-center text-accent-glow">
+                          <div className="w-8 h-8 rounded-full bg-accent-glow/10 border border-accent-glow/20 flex items-center justify-center text-accent-glow group-hover:bg-accent-glow group-hover:text-void transition-colors">
                             <GraduationCap className="w-4 h-4" />
                           </div>
                           <div>
@@ -116,34 +151,47 @@ export default function TopBar() {
                     </div>
                   )}
 
-                  {searchResults.sessions.length > 0 && (
+                  {searchQuery && searchResults.sessions.length > 0 && (
                     <div>
                       <p className="px-3 py-1 text-micro font-bold text-fg-tertiary uppercase tracking-widest">Sessions</p>
                       {searchResults.sessions.map(session => (
                         <button 
                           key={session.id}
                           onClick={() => {
-                            navigate(`/history?session=${session.id}`);
+                            // Sessions could link to a detailed session view if we had one, 
+                            // but for now history filter by date or just dashboard is fine.
+                            // Let's assume we want to view attendance for that session.
+                            navigate(`/attendance?date=${session.date}`);
                             setShowSearchResults(false);
                             setSearchQuery('');
                           }}
-                          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-surface text-left transition-colors"
+                          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-surface text-left transition-colors group"
                         >
-                          <div className="w-8 h-8 rounded-full bg-success/10 border border-success/20 flex items-center justify-center text-success">
+                          <div className="w-8 h-8 rounded-full bg-success/10 border border-success/20 flex items-center justify-center text-success group-hover:bg-success group-hover:text-void transition-colors">
                             <Calendar className="w-4 h-4" />
                           </div>
                           <div>
                             <p className="text-sm font-medium text-fg-primary">{session.topic}</p>
-                            <p className="text-micro text-fg-tertiary">{new Date(session.date).toLocaleDateString()}</p>
+                            <p className="text-micro text-fg-tertiary">{new Date(session.date).toLocaleDateString('en-GB')}</p>
                           </div>
                         </button>
                       ))}
                     </div>
                   )}
 
-                  {searchResults.students.length === 0 && searchResults.sessions.length === 0 && (
+                  {searchQuery && searchResults.students.length === 0 && searchResults.sessions.length === 0 && !isSearching && (
                     <div className="px-4 py-8 text-center">
-                      <p className="text-sm text-fg-tertiary">No results found for "{searchQuery}"</p>
+                      <div className="w-12 h-12 bg-surface-inset rounded-full flex items-center justify-center mx-auto mb-3">
+                         <Search className="w-6 h-6 text-fg-tertiary" />
+                      </div>
+                      <p className="text-sm text-fg-tertiary">No results found for <span className="text-fg-primary font-bold">"{searchQuery}"</span></p>
+                    </div>
+                  )}
+
+                  {isSearching && (
+                    <div className="px-4 py-8 text-center">
+                       <div className="w-6 h-6 border-2 border-accent-glow border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+                       <p className="text-sm text-fg-tertiary">Searching...</p>
                     </div>
                   )}
                 </div>
@@ -181,7 +229,7 @@ export default function TopBar() {
                 className="fixed inset-0 z-40" 
                 onClick={() => setShowProfileMenu(false)}
               ></div>
-              <div className="absolute right-0 mt-3 w-56 bg-surface-raised border border-border-strong rounded-xl shadow-2xl z-50 py-2 animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="absolute right-0 mt-3 w-56 bg-surface-raised border border-border-strong rounded-xl shadow-2xl z-[110] py-2 animate-in fade-in slide-in-from-top-2 duration-200">
                 <div className="px-4 py-3 border-b border-border-default mb-2">
                   <p className="text-sm font-medium text-fg-primary">{displayName}</p>
                   <p className="text-xs text-fg-tertiary truncate">{user?.email}</p>
